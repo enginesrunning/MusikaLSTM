@@ -1,1 +1,11 @@
 ~$*
+# Virtual environment (rebuild with requirements.txt)
+.venv/
+
+# Python temporary files
+__pycache__/
+*.pyc
+
+# Large generated files (we'll keep these out of Git)
+checkpoints/
+outputs/
