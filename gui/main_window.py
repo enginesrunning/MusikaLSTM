@@ -1,6 +1,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
+from musika.config import compute_device
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -15,6 +17,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(tabs)
 
         self.statusBar().showMessage("Ready")
+        self.statusBar().addPermanentWidget(QLabel(f"Device: {compute_device()}"))
 
     def _placeholder(self, text):
         page = QWidget()
