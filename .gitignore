@@ -9,3 +9,4 @@ __pycache__/
 # Large generated files (we'll keep these out of Git)
 checkpoints/
 outputs/
+cache/
