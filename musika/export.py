@@ -5,10 +5,10 @@ from musika import data
 # every token lasts the same fixed time: the baseline does not learn durations (TBD-4)
 STEP = 0.5  # in quarter notes
 
-# playback speed in beats (quarter notes) per minute, so one chord lasts half a second.
-# Without it, players use 120 bpm: 4 chords per second, far faster than a chorale is sung.
+# default playback speed in beats (quarter notes) per minute: at 40 bpm one chord lasts 0.75 seconds.
+# Without a tempo, players use 120 bpm: 4 chords per second, far faster than a chorale is sung.
 # Only the sound changes; the chords and every result stay the same.
-TEMPO = 60
+TEMPO = 40
 
 # lowest MIDI pitch a chord starts from (55 = G3), so chords sit around middle C
 LOWEST = 55
@@ -34,10 +34,10 @@ def token_to_element(token):
 
 
 # put the tokens one after another, STEP quarter notes apart, in a piano part (FR-24)
-def tokens_to_stream(tokens, step=STEP):
+def tokens_to_stream(tokens, step=STEP, bpm=TEMPO):
     part = stream.Part()
     part.insert(0, instrument.Piano())
-    part.insert(0, tempo.MetronomeMark(number=TEMPO))
+    part.insert(0, tempo.MetronomeMark(number=bpm))
     for i, token in enumerate(tokens):
         element = token_to_element(token)
         element.quarterLength = step
@@ -47,8 +47,8 @@ def tokens_to_stream(tokens, step=STEP):
 
 
 # save the tokens as a MIDI file (FR-24)
-def write_midi(tokens, path, step=STEP):
-    tokens_to_stream(tokens, step).write("midi", fp=str(path))
+def write_midi(tokens, path, step=STEP, bpm=TEMPO):
+    tokens_to_stream(tokens, step, bpm).write("midi", fp=str(path))
 
 
 
