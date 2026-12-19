@@ -1,9 +1,10 @@
+import functools
 import json
 import random
 from pathlib import Path
 
 import numpy as np
-from music21 import corpus, stream
+from music21 import chord, corpus, note, stream
 
 # four singing voices of a Bach chorale
 VOICES = ["Soprano", "Alto", "Tenor", "Bass"]
@@ -59,6 +60,25 @@ def load_tokens(cache=CACHE):
 
 
 
+# transpose one token by k semitones (experiment E5, data augmentation)
+# the pitch classes are shifted and put back into normal order by music21, exactly as chorale_to_tokens writes them
+# (simply adding k is not enough: for symmetric chords such as diminished sevenths the normal order starts elsewhere)
+@functools.lru_cache(maxsize=None)
+def transpose_token(token, k):
+    if "." not in token and not token.isdigit():
+        return str(note.Note(token).transpose(k).pitch)  # a single note, like "E4"
+    pcs = [(int(p) + k) % 12 for p in token.split(".")]
+    return ".".join(str(n) for n in chord.Chord([60 + pc for pc in pcs]).normalOrder)
+
+
+
+# every chorale in all 12 keys: 12 times more training data, and the model sees that a progression
+# is the same in every key (D -> G behaves like C -> F). Only used for the TRAINING chorales.
+def transpose_all(token_lists):
+    return [[transpose_token(token, k) for token in tokens] for tokens in token_lists for k in range(12)]
+
+
+
 # split the chorales into training, validation and test sets
 # the model is always tested on music it has not seen (whole chorales are split)
 def split_ids(ids, seed, val_ratio, test_ratio):
@@ -94,4 +114,4 @@ def make_sequences(token_lists, vocab, seq_len, scaled=True):
         x = windows[:, :-1].astype("int32")
     # ans: num of next token
     y = np.array(windows[:, -1])
-    return x, y
+    return x, y

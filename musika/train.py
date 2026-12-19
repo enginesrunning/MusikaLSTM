@@ -18,10 +18,13 @@ def train(config_path):
     # 1. data: tokens -> train/validation/test split -> vocabulary -> training examples.
     tokens = data.load_tokens()
     train_ids, val_ids, test_ids = data.split_ids(tokens, config["seed"], config["val_ratio"], config["test_ratio"])
-    vocab = data.build_vocab(tokens[i] for i in train_ids)  # built from training chorales only
+    train_lists = [tokens[i] for i in train_ids]
+    if config.get("transpose"):
+        train_lists = data.transpose_all(train_lists)  # experiment E5: training chorales in all 12 keys
+    vocab = data.build_vocab(train_lists)  # built from training chorales only
     # a model with an Embedding layer reads plain token numbers, the baseline reads scaled ones (experiment E1)
     scaled = not config["model"].get("embedding_dim", 0)
-    x_train, y_train = data.make_sequences([tokens[i] for i in train_ids], vocab, config["seq_len"], scaled)
+    x_train, y_train = data.make_sequences(train_lists, vocab, config["seq_len"], scaled)
     x_val, y_val = data.make_sequences([tokens[i] for i in val_ids], vocab, config["seq_len"], scaled)
 
 
@@ -64,4 +67,4 @@ def train(config_path):
     print(f"Best model saved to {checkpoint}")
 
 if __name__ == "__main__":
-    train(sys.argv[1])
+    train(sys.argv[1])

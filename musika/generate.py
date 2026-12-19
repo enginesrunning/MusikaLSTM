@@ -75,6 +75,9 @@ def main():
     parser.add_argument("--argmax", action="store_true", help="always pick the most likely token")
     parser.add_argument("--seed", type=int, help="random seed; a new one is chosen and saved if left out")
     parser.add_argument("--tempo", type=int, default=export.TEMPO, help=f"playback speed in beats per minute (default {export.TEMPO})")
+    parser.add_argument("--style", choices=["voiced", "block"], default="voiced",
+                        help="voiced: four voices with smooth voice leading and held notes (default); block: block chords")
+    parser.add_argument("--sound", choices=list(export.SOUNDS), default=export.SOUND, help=f"playback sound (default {export.SOUND})")
     args = parser.parse_args()
     if not args.argmax and args.temperature <= 0:
         parser.error("--temperature must be above 0 (use --argmax for the most likely token)")
@@ -93,7 +96,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     label = f"argmax_seed{seed}" if args.argmax else f"T{args.temperature}_seed{seed}"
     midi_path = out_dir / f"{label}.mid"
-    export.write_midi(new_tokens, midi_path, bpm=args.tempo)
+    export.write_midi(new_tokens, midi_path, bpm=args.tempo, style=args.style, sound=args.sound)
     metadata = {
         "run": args.run,
         "created": datetime.now().isoformat(timespec="seconds"),
@@ -103,6 +106,8 @@ def main():
         "length": args.length,
         "step_quarters": export.STEP,
         "tempo_bpm": args.tempo,
+        "style": args.style,
+        "sound": args.sound,
         "fragment_start": start,
         "fragment": fragment,
         "generated": new_tokens,
