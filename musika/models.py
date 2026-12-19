@@ -5,7 +5,7 @@ from keras import layers
 # many-to-one LSTM: 100 tokens in, a probability for every possible next token out
 
 def build_baseline(seq_len, n_vocab, lstm_layers=3, units=512, dense_units=256, dropout=0.3,
-                   recurrent_dropout=0.0, batch_norm=False, embedding_dim=0):
+                   recurrent_dropout=0.0, batch_norm=False, embedding_dim=0, layer_norm=False):
 
     if embedding_dim:
         # experiment E1: the input is the plain token number, and the Embedding layer gives every token
@@ -28,13 +28,19 @@ def build_baseline(seq_len, n_vocab, lstm_layers=3, units=512, dense_units=256, 
     # dropout switches off a random 30% of the values during training, so the model cannot simply memorise the training data (it fights overfitting)
     # BatchNormalization is in Skúli's design but is OFF by default: with 512-unit LSTMs its running statistics do not match the data at evaluation time, and the model then predicts
     # the same chord for every input (validation accuracy 0%). See the experiment log.
+    # LayerNormalization (experiment E4) sits in the same two places. It normalises each example on its own
+    # instead of using batch statistics, so it behaves the same in training and in evaluation.
 
-    if batch_norm:
-        model.add(layers.BatchNormalization())
+    def normalise():
+        if batch_norm:
+            model.add(layers.BatchNormalization())
+        if layer_norm:
+            model.add(layers.LayerNormalization())
+
+    normalise()
     model.add(layers.Dropout(dropout))
     model.add(layers.Dense(dense_units, activation="relu"))
-    if batch_norm:
-        model.add(layers.BatchNormalization())
+    normalise()
     model.add(layers.Dropout(dropout))
 
     # output layer: one unit per token in the vocabulary. Softmax turns the scores into probabilities that add up to 1, "how likely is each token to come next".
