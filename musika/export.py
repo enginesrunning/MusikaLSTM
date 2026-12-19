@@ -1,9 +1,14 @@
-from music21 import chord, converter, instrument, note, stream
+from music21 import chord, converter, instrument, note, stream, tempo
 
 from musika import data
 
 # every token lasts the same fixed time: the baseline does not learn durations (TBD-4)
 STEP = 0.5  # in quarter notes
+
+# playback speed in beats (quarter notes) per minute, so one chord lasts half a second.
+# Without it, players use 120 bpm: 4 chords per second, far faster than a chorale is sung.
+# Only the sound changes; the chords and every result stay the same.
+TEMPO = 60
 
 # lowest MIDI pitch a chord starts from (55 = G3), so chords sit around middle C
 LOWEST = 55
@@ -32,6 +37,7 @@ def token_to_element(token):
 def tokens_to_stream(tokens, step=STEP):
     part = stream.Part()
     part.insert(0, instrument.Piano())
+    part.insert(0, tempo.MetronomeMark(number=TEMPO))
     for i, token in enumerate(tokens):
         element = token_to_element(token)
         element.quarterLength = step
