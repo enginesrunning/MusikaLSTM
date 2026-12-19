@@ -48,13 +48,17 @@ def pick_next(probs, temperature, argmax, rng):
 
 
 # compose: predict one token, append it, slide the 100-token window one step, repeat
-def generate(model, vocab, fragment, length, temperature, argmax, rng):
+def generate(model, vocab, fragment, length, temperature, argmax, rng, scaled=True):
     index = {token: i for i, token in enumerate(vocab)}
     window = [index.get(token, 0) for token in fragment]  # chords never seen in training become <unk> (0)
     new_tokens = []
     for _ in range(length):
-        # same input scaling as data.make_sequences: number / vocabulary size, shape (1, 100, 1)
-        x = (np.array(window, dtype="float32") / len(vocab))[np.newaxis, :, np.newaxis]
+        # same input as in training (data.make_sequences):
+        # baseline: number / vocabulary size, shape (1, 100, 1); embedding model: plain numbers, shape (1, 100)
+        if scaled:
+            x = (np.array(window, dtype="float32") / len(vocab))[np.newaxis, :, np.newaxis]
+        else:
+            x = np.array(window, dtype="int32")[np.newaxis, :]
         probs = keras.ops.convert_to_numpy(model(x, training=False))[0]
         choice = pick_next(probs, temperature, argmax, rng)
         new_tokens.append(vocab[choice])
@@ -80,7 +84,8 @@ def main():
 
     config, vocab, split, model = load_run(args.run)
     fragment, start = seed_fragment(data.load_tokens(), split["test"], config["seq_len"], rng)
-    new_tokens = generate(model, vocab, fragment, args.length, args.temperature, args.argmax, rng)
+    scaled = not config["model"].get("embedding_dim", 0)  # the same input type the run was trained with
+    new_tokens = generate(model, vocab, fragment, args.length, args.temperature, args.argmax, rng, scaled)
 
     # save the MIDI file and a metadata file with everything needed to repeat this piece
     out_dir = Path("outputs") / args.run / "generated"

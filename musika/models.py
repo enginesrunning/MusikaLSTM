@@ -5,9 +5,17 @@ from keras import layers
 # many-to-one LSTM: 100 tokens in, a probability for every possible next token out
 
 def build_baseline(seq_len, n_vocab, lstm_layers=3, units=512, dense_units=256, dropout=0.3,
-                   recurrent_dropout=0.0, batch_norm=False):
+                   recurrent_dropout=0.0, batch_norm=False, embedding_dim=0):
 
-    model = keras.Sequential([keras.Input(shape=(seq_len, 1))])
+    if embedding_dim:
+        # experiment E1: the input is the plain token number, and the Embedding layer gives every token
+        # its own list of embedding_dim learned numbers. Tokens used in similar places end up with similar lists,
+        # so the model learns which chords are related instead of relying on their alphabetical position.
+        model = keras.Sequential([keras.Input(shape=(seq_len,), dtype="int32"),
+                                  layers.Embedding(n_vocab, embedding_dim)])
+    else:
+        # Skúli's input (embedding_dim = 0): each token is one number between 0 and 1
+        model = keras.Sequential([keras.Input(shape=(seq_len, 1))])
 
     # stacked LSTM layers, every layer except the last passes on an output for each of the 100 steps
     # (return_sequences=True) so the next LSTM layer can read the whole sequence again

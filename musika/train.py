@@ -19,8 +19,10 @@ def train(config_path):
     tokens = data.load_tokens()
     train_ids, val_ids, test_ids = data.split_ids(tokens, config["seed"], config["val_ratio"], config["test_ratio"])
     vocab = data.build_vocab(tokens[i] for i in train_ids)  # built from training chorales only
-    x_train, y_train = data.make_sequences([tokens[i] for i in train_ids], vocab, config["seq_len"])
-    x_val, y_val = data.make_sequences([tokens[i] for i in val_ids], vocab, config["seq_len"])
+    # a model with an Embedding layer reads plain token numbers, the baseline reads scaled ones (experiment E1)
+    scaled = not config["model"].get("embedding_dim", 0)
+    x_train, y_train = data.make_sequences([tokens[i] for i in train_ids], vocab, config["seq_len"], scaled)
+    x_val, y_val = data.make_sequences([tokens[i] for i in val_ids], vocab, config["seq_len"], scaled)
 
 
 

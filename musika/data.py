@@ -79,15 +79,19 @@ def build_vocab(token_lists):
 
 # cut the token lists into training examples: 100 tokens in -> the next token out
 # all chorales of a set are joined into one long stream and the window slides along it one step at a time
-def make_sequences(token_lists, vocab, seq_len):
+# scaled=True: Skúli's input, one number between 0 and 1 per token, shape (examples, 100, 1)
+# scaled=False: the plain token numbers, shape (examples, 100), for a model with an Embedding layer (experiment E1)
+def make_sequences(token_lists, vocab, seq_len, scaled=True):
     index = {token: i for i, token in enumerate(vocab)}  # token -> number
     numbers = np.array([index.get(token, 0) for tokens in token_lists for token in tokens])
     # every run of seq_len + 1 consecutive numbers: the first seq_len are the input, the last one is the answer
 
     windows = np.lib.stride_tricks.sliding_window_view(numbers, seq_len + 1)
-    # inputs: scaled to between 0 and 1, shape (examples, 100, 1)
 
-    x = (windows[:, :-1] / len(vocab)).astype("float32")[..., np.newaxis]
+    if scaled:
+        x = (windows[:, :-1] / len(vocab)).astype("float32")[..., np.newaxis]
+    else:
+        x = windows[:, :-1].astype("int32")
     # ans: num of next token
     y = np.array(windows[:, -1])
     return x, y
