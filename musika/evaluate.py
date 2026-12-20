@@ -16,7 +16,7 @@ RESULTS = Path("results")
 # distinct: how many different chords the piece uses
 # top3: share of the piece taken by its 3 most common chords (high = stuck on a few chords)
 # repeated: share of 4-chord patterns that already appeared earlier in the piece (high = loops)
-# bach_moves: share of chord-to-chord moves that Bach also makes somewhere in the training chorales
+# bach_moves: share of chord-to-chord moves that Bach also makes somewhere in the training chorales, in any key
 #             (low = the piece uses progressions Bach never wrote)
 def describe(tokens, known_moves, n=4):
     patterns = [tuple(tokens[i:i + n]) for i in range(len(tokens) - n + 1)]
@@ -30,11 +30,14 @@ def describe(tokens, known_moves, n=4):
 
 
 
-# every chord-to-chord move that occurs in the training chorales of the run
+# every chord-to-chord move that occurs in the training chorales of the run, transposed into all 12 keys:
+# D -> G in D major is the same move as C -> F in C major. Counting the original keys only would mark a correct
+# progression as "not Bach" just because the piece has moved to a key that no training chorale is written in.
 def training_moves(run):
     split = json.loads((Path("outputs") / run / "split.json").read_text())
     tokens = data.load_tokens()
-    return {move for chorale_id in split["train"] for move in zip(tokens[chorale_id], tokens[chorale_id][1:])}
+    chorales = data.transpose_all(tokens[chorale_id] for chorale_id in split["train"])
+    return {move for t in chorales for move in zip(t, t[1:])}
 
 
 

@@ -78,6 +78,8 @@ def main():
     parser.add_argument("--style", choices=["voiced", "block"], default="voiced",
                         help="voiced: four voices with smooth voice leading and held notes (default); block: block chords")
     parser.add_argument("--sound", choices=list(export.SOUNDS), default=export.SOUND, help=f"playback sound (default {export.SOUND})")
+    parser.add_argument("--mechanical", action="store_true",
+                        help="strict timing: every chord the same length and loudness (default: human-like playback)")
     args = parser.parse_args()
     if not args.argmax and args.temperature <= 0:
         parser.error("--temperature must be above 0 (use --argmax for the most likely token)")
@@ -96,7 +98,8 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     label = f"argmax_seed{seed}" if args.argmax else f"T{args.temperature}_seed{seed}"
     midi_path = out_dir / f"{label}.mid"
-    export.write_midi(new_tokens, midi_path, bpm=args.tempo, style=args.style, sound=args.sound)
+    export.write_midi(new_tokens, midi_path, bpm=args.tempo, style=args.style, sound=args.sound,
+                      humanize=not args.mechanical, seed=seed)
     metadata = {
         "run": args.run,
         "created": datetime.now().isoformat(timespec="seconds"),
@@ -108,6 +111,7 @@ def main():
         "tempo_bpm": args.tempo,
         "style": args.style,
         "sound": args.sound,
+        "humanize": not args.mechanical,
         "fragment_start": start,
         "fragment": fragment,
         "generated": new_tokens,

@@ -9,4 +9,7 @@ emb-small-layernorm,3273,3.5247,25.1,41.4,50.8
 emb-small-seq32,3341,3.4685,24.8,41.3,50.6
 emb-small-transpose,3273,3.3001,28.1,46.3,55.2
 emb-small-transpose-seq32,3341,3.2850,28.1,46.0,54.5
+emb-small-transpose-seq32-e128,3341,3.2466,29.0,46.9,55.6
+emb-small-transpose-seq32-e32,3341,3.2664,28.9,46.7,55.9
+emb-transpose-seq32,3341,3.2961,28.2,45.9,54.1
 always most common chord,3341,–,7.0,17.3,25.2
