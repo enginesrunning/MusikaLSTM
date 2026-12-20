@@ -187,8 +187,118 @@ def plot_playback(piece):
 
 
 
+# the software pipeline: three lanes (data, training, generation), each step with its key numbers and module
+def plot_pipeline():
+    from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+    lanes = [
+        ("Data", "#257de0", [
+            ("Bach chorales", "music21 corpus\n433 chorale files", "data.py"),
+            ("Four-voice filter", "Soprano, Alto,\nTenor, Bass only\n405 chorales kept", "data.py"),
+            ("Chord tokens", "chordify + normal order\n33,515 tokens\n460 different chords", "data.py"),
+            ("Split by chorale", "80 / 10 / 10 %, seed 42\n325 / 40 / 40 chorales", "data.py"),
+            ("Transposition", "training set, all 12 keys\n326,172 tokens\n668-chord vocabulary", "data.py"),
+            ("Training windows", "32 chords → next chord\n326,140 examples", "data.py"),
+        ]),
+        ("Training", "#f47230", [
+            ("Embedding", "668 chords × 128\nlearned numbers", "models.py"),
+            ("LSTM × 2", "256 units each\nmany-to-one", "models.py"),
+            ("Dense + softmax", "256 ReLU units\n→ 668 probabilities", "models.py"),
+            ("Training", "RMSprop, batch 128\ncross-entropy loss", "train.py"),
+            ("Early stopping", "on validation loss\npatience 20 epochs", "train.py"),
+            ("Best checkpoint", "epoch 12\n1,242,524 weights", "train.py"),
+        ]),
+        ("Generation", "#2ca02c", [
+            ("Starting fragment", "32 chords of an\nunseen test chorale", "generate.py"),
+            ("Sampling", "temperature T\n(or argmax)\nseed stored", "generate.py"),
+            ("New piece", "200 chords\n+ metadata (.json)", "generate.py"),
+            ("MIDI export", "4 voices, held notes\nhuman-like timing", "export.py"),
+            ("Test-set scores", "loss, top-1/3/5\nconfusion matrix", "scores.py"),
+            ("Music measures", "variety, loops,\nBach-like moves", "evaluate.py"),
+        ]),
+    ]
+    box_w, box_h, gap, x0, head = 1.95, 1.5, 0.3, 0.95, 0.4
+    lane_y = [5.75, 3.1, 0.45]               # bottom of the boxes in each lane
+    width = x0 + 6 * box_w + 5 * gap + 0.25
+    fig, ax = plt.subplots(figsize=(width, 8.4))
+    ax.set_xlim(0, width)
+    ax.set_ylim(0, 8.4)
+    ax.axis("off")
+    ax.text(width / 2, 8.15, "MusikaLSTM pipeline", ha="center", va="center", fontsize=15, fontweight="bold")
+    ax.text(width / 2, 7.82, "final model: emb-small-transpose-seq32-e128", ha="center", va="center", fontsize=10, color="#555555")
+    for n, ((title, color, steps), y) in enumerate(zip(lanes, lane_y), start=1):
+        # lane background, with its number and title written vertically on the left
+        ax.add_patch(FancyBboxPatch((0.15, y - 0.3), width - 0.3, box_h + 0.6, boxstyle="round,pad=0,rounding_size=0.15",
+                                    facecolor=color, alpha=0.07, edgecolor="none"))
+        ax.text(0.5, y + box_h / 2, f"{n} · {title}", rotation=90, ha="center", va="center", fontsize=12,
+                fontweight="bold", color=color)
+        for i, (name, detail, module) in enumerate(steps):
+            x = x0 + i * (box_w + gap)
+            ax.add_patch(FancyBboxPatch((x, y), box_w, box_h, boxstyle="round,pad=0,rounding_size=0.1",
+                                        facecolor="white", edgecolor=color, linewidth=1.6))
+            ax.add_patch(FancyBboxPatch((x, y + box_h - head), box_w, head, boxstyle="round,pad=0,rounding_size=0.1",
+                                        facecolor=color, edgecolor=color, linewidth=1.6))
+            ax.text(x + box_w / 2, y + box_h - head / 2, name, ha="center", va="center", fontsize=10, color="white",
+                    fontweight="bold")
+            ax.text(x + box_w / 2, y + 0.32 + (box_h - head - 0.32) / 2, detail, ha="center", va="center", fontsize=8,
+                    color="#333333", linespacing=1.3)
+            ax.text(x + box_w / 2, y + 0.16, module, ha="center", va="center", fontsize=7.5, color=color, family="monospace")
+            if i < len(steps) - 1:
+                ax.add_patch(FancyArrowPatch((x + box_w + 0.03, y + box_h / 2), (x + box_w + gap - 0.03, y + box_h / 2),
+                                             arrowstyle="-|>", mutation_scale=13, color="#666666", lw=1.3))
+    # lane to lane: down from the last step, back along the gap between the lanes, down into the first step
+    last_x, first_x = x0 + 5 * (box_w + gap) + box_w / 2, x0 + box_w / 2
+    for (y_from, y_to), label in zip(((lane_y[0], lane_y[1]), (lane_y[1], lane_y[2])),
+                                     ("training windows (validation and test chorales are kept apart)",
+                                      "trained model + its vocabulary")):
+        y_mid = ((y_from - 0.3) + (y_to + box_h + 0.3)) / 2
+        ax.plot([last_x, last_x, first_x, first_x], [y_from - 0.02, y_mid, y_mid, y_to + box_h + 0.12],
+                color="#666666", lw=1.3, ls=(0, (4, 3)))
+        ax.add_patch(FancyArrowPatch((first_x, y_to + box_h + 0.2), (first_x, y_to + box_h + 0.02),
+                                     arrowstyle="-|>", mutation_scale=13, color="#666666", lw=1.3))
+        ax.text((last_x + first_x) / 2, y_mid, label, ha="center", va="center", fontsize=8.5, color="#555555",
+                style="italic", bbox=dict(facecolor="white", edgecolor="none", pad=2))
+    save(fig, "pipeline")
+
+# the circle of fifths, with the jump of the 12-key / window-32 model (F major -> F# major, five steps)
+def plot_circle_of_fifths():
+    from matplotlib.patches import Circle, FancyArrowPatch
+    majors = ["C", "G", "D", "A", "E", "B", "F♯", "D♭", "A♭", "E♭", "B♭", "F"]
+    minors = ["Am", "Em", "Bm", "F♯m", "C♯m", "G♯m", "D♯m", "B♭m", "Fm", "Cm", "Gm", "Dm"]
+    fig, ax = plt.subplots(figsize=(5.6, 5.6))
+    ax.set_xlim(-1.45, 1.45)
+    ax.set_ylim(-1.45, 1.45)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    for r, color in ((1.15, "#dce6f2"), (0.78, "#f2f2f2")):
+        ax.add_patch(Circle((0, 0), r, facecolor=color, edgecolor="#a6a6a6", lw=1))
+    ax.add_patch(Circle((0, 0), 0.42, facecolor="white", edgecolor="#a6a6a6", lw=1))
+    angle = lambda i: np.pi / 2 - i * 2 * np.pi / 12  # C at the top, then clockwise by fifths
+    highlight = {"F": "#f47230", "F♯": "#f47230"}
+    for i, (major, minor) in enumerate(zip(majors, minors)):
+        a = angle(i)
+        ax.plot([0.42 * np.cos(a + np.pi / 12), 1.15 * np.cos(a + np.pi / 12)],
+                [0.42 * np.sin(a + np.pi / 12), 1.15 * np.sin(a + np.pi / 12)], color="#a6a6a6", lw=0.8)
+        ax.text(0.965 * np.cos(a), 0.965 * np.sin(a), major, ha="center", va="center", fontsize=13, fontweight="bold",
+                color=highlight.get(major, "#1f3864"))
+        ax.text(0.6 * np.cos(a), 0.6 * np.sin(a), minor, ha="center", va="center", fontsize=9.5, color="#404040")
+    # the jump: F to F sharp, five steps anticlockwise through B-flat, E-flat, A-flat and D-flat (120 to 270 degrees)
+    arc = np.radians(np.linspace(124, 262, 60))
+    ax.plot(1.28 * np.cos(arc), 1.28 * np.sin(arc), color="#f47230", lw=2)
+    ax.add_patch(FancyArrowPatch((1.28 * np.cos(arc[-2]), 1.28 * np.sin(arc[-2])),
+                                 (1.28 * np.cos(np.radians(268)), 1.28 * np.sin(np.radians(268))),
+                                 arrowstyle="-|>", mutation_scale=16, color="#f47230", lw=2))
+    ax.text(1.4 * np.cos(np.radians(195)), 1.4 * np.sin(np.radians(195)), "5 steps", ha="center", va="center",
+            fontsize=10, color="#f47230", fontweight="bold", rotation=90)
+    ax.text(0, 0.07, "outer ring:\nmajor keys", ha="center", va="center", fontsize=7.5, color="#1f3864")
+    ax.text(0, -0.13, "inner ring:\nrelative minors", ha="center", va="center", fontsize=7.5, color="#404040")
+    ax.set_title("Circle of fifths: neighbouring keys share six of their seven notes", fontsize=10.5)
+    save(fig, "circle_of_fifths")
+
+
 if __name__ == "__main__":
     split = json.loads((plots.OUTPUTS / "baseline" / "split.json").read_text())
+    plot_pipeline()
+    plot_circle_of_fifths()
     plot_dataset(split)
     plot_batchnorm()
     plot_group("exp_encoding", GROUPS["exp_encoding"], "Input encoding: one scalar per chord vs a learned embedding")
