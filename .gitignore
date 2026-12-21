@@ -13,4 +13,5 @@ cache/
 
 # Audio synthesis: FluidSynth program and SoundFonts are downloaded separately (see README)
 tools/fluidsynth/
+tools/generaluser_gs/
 soundfonts/
