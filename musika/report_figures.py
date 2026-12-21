@@ -295,6 +295,36 @@ def plot_circle_of_fifths():
     save(fig, "circle_of_fifths")
 
 
+# the synthesised audio of one piece (extension 2): (a) loudness over the whole piece, where cadence pauses
+# and held chords show as dips, and (b) the waveform of the first 15 seconds, where every chord change is a new
+# piano attack that then decays. Reads the WAV file written by musika.audio / generate --wav.
+def plot_audio_waveform(wav_path, seconds=15):
+    import wave
+    with wave.open(str(wav_path), "rb") as w:
+        rate, channels = w.getframerate(), w.getnchannels()
+        samples = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").reshape(-1, channels)
+    mono = samples.mean(axis=1) / 32768  # both channels mixed, scaled to -1 ... 1
+    t = np.arange(len(mono)) / rate
+    hop = rate // 20  # loudness (RMS) in windows of 1/20 s
+    rms = np.array([np.sqrt(np.mean(mono[i:i + hop] ** 2)) for i in range(0, len(mono) - hop, hop)])
+    t_rms = np.arange(len(rms)) * hop / rate
+
+    fig, (ax_env, ax_wave) = plt.subplots(2, 1, figsize=(10, 5.2))
+    ax_env.fill_between(t_rms, -3 * rms, 3 * rms, color=COLORS[0], lw=0)
+    ax_env.set_xlim(0, t[-1])
+    ax_env.set_yticks([])
+    ax_env.set(xlabel="time (s)", ylabel="loudness\n(RMS, scaled)",
+               title=f"(a) the whole piece: {t[-1]:.0f} s; dips are cadence pauses and held chords")
+    part = t < seconds
+    ax_wave.plot(t[part][::4], mono[part][::4], color=COLORS[1], lw=0.4)  # every 4th sample is enough to draw
+    ax_wave.set_xlim(0, seconds)
+    ax_wave.set_ylim(-0.5, 0.5)
+    ax_wave.set(xlabel="time (s)", ylabel="amplitude",
+                title=f"(b) the first {seconds} s: every chord change starts a new piano attack that then decays")
+    fig.tight_layout()
+    save(fig, "audio_waveform")
+
+
 if __name__ == "__main__":
     split = json.loads((plots.OUTPUTS / "baseline" / "split.json").read_text())
     plot_pipeline()
@@ -315,4 +345,9 @@ if __name__ == "__main__":
     plot_temperature([("baseline", "baseline"), ("embedding", "embedding"), ("emb-small", "emb-small"),
                       ("emb-small-transpose-seq32", "12 keys, window 32")])
     plot_playback(plots.OUTPUTS / "emb-small-transpose-seq32-e128" / "generated" / "T1.0_seed42.json")
+    wav = plots.OUTPUTS / "emb-small-transpose-seq32-e128" / "generated" / "T1.0_seed42.wav"
+    if wav.exists():  # needs FluidSynth: python -m musika.audio <that piece's .mid>
+        plot_audio_waveform(wav)
+    else:
+        print(f"Skipped audio_waveform: {wav} not found (render it with python -m musika.audio)")
     print(f"Saved the report figures to {OUT}")
