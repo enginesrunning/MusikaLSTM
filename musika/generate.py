@@ -6,7 +6,7 @@ from pathlib import Path
 import keras
 import numpy as np
 
-from musika import data, export
+from musika import audio, data, export
 
 
 
@@ -80,6 +80,7 @@ def main():
     parser.add_argument("--sound", choices=list(export.SOUNDS), default=export.SOUND, help=f"playback sound (default {export.SOUND})")
     parser.add_argument("--mechanical", action="store_true",
                         help="strict timing: every chord the same length and loudness (default: human-like playback)")
+    parser.add_argument("--wav", action="store_true", help="also render the piece to a WAV file with FluidSynth (see musika/audio.py)")
     args = parser.parse_args()
     if not args.argmax and args.temperature <= 0:
         parser.error("--temperature must be above 0 (use --argmax for the most likely token)")
@@ -124,6 +125,11 @@ def main():
     print(f"Seed:             {seed}")
     print(f"Different chords: {len(set(new_tokens))} of {len(new_tokens)}")
     print(f"Round-trip check: {'OK' if round_trip else 'MISMATCH'}")
+
+    # audio extension (FR-25 / FR-26): the same MIDI file rendered to sound, saved next to it as .wav
+    if args.wav:
+        wav = audio.midi_to_wav(midi_path)
+        print(f"Audio:            {wav} ({audio.wav_info(wav)['seconds']:.0f} s)")
 
 
 if __name__ == "__main__":
