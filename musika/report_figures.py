@@ -325,6 +325,112 @@ def plot_audio_waveform(wav_path, seconds=15):
     save(fig, "audio_waveform")
 
 
+# ---------------------------------------------------------------- piano-roll model (extension 3)
+
+# a Markdown table written by musika.pianoroll (test / evaluate) as {first column: {column: text}}
+def read_md_table(path):
+    lines = [l for l in Path(path).read_text(encoding="utf8").splitlines() if l.startswith("|")]
+    head = [c.strip() for c in lines[0].strip("|").split("|")]
+    rows = {}
+    for line in lines[2:]:
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        rows[cells[0]] = dict(zip(head[1:], cells[1:]))
+    return rows
+
+
+# training history of the piano-roll model: F1 of the predicted notes and loss, training dashed, validation solid
+def plot_pianoroll_training(run="pianoroll"):
+    log = plots.read_log(run)
+    epochs = range(1, len(log["loss"]) + 1)
+    best = int(np.argmin(log["val_loss"]))
+    fig, (ax_f1, ax_loss) = plt.subplots(1, 2, figsize=(10, 3.6))
+    for ax, key, label in ((ax_f1, "f1", "F1 of the predicted notes (%)"), (ax_loss, "loss", "Binary cross-entropy")):
+        scale = 100 if key == "f1" else 1
+        ax.plot(epochs, [scale * v for v in log[key]], "--", color=plots.TRAIN_COLOR, lw=1.3, label="training")
+        ax.plot(epochs, [scale * v for v in log["val_" + key]], color=plots.VAL_COLOR, lw=1.6, label="validation")
+        ax.axvline(best + 1, color="#888888", ls=":", lw=1)
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set(xlabel="Epoch", ylabel=label)
+    ax_f1.text(best + 1.5, 100 * log["val_f1"][best] - 12, f"best epoch {best + 1}\nvalidation F1 {100 * log['val_f1'][best]:.1f} %", fontsize=8.5)
+    ax_f1.legend(loc="lower right")
+    ax_f1.set_title("F1 (higher is better)")
+    ax_loss.set_title("Loss (lower is better)")
+    save(fig, "pianoroll_training")
+
+
+# test-set scores of the next step: the model against the rule "the next step repeats the last one"
+def plot_pianoroll_test(run="pianoroll"):
+    rows = read_md_table(plots.RESULTS / f"pianoroll_test_{run}.md")
+    metrics = ["precision", "recall", "F1", "F1 where the music changes"]
+    labels = ["Precision", "Recall", "F1", "F1 where\nthe music changes"]
+    x = np.arange(len(metrics))
+    fig, ax = plt.subplots(figsize=(7.5, 3.6))
+    for j, (name, label, color) in enumerate((("model", "piano-roll LSTM", COLORS[0]),
+                                              ("repeat the last frame", "repeat the last step", "#9e9e9e"))):
+        values = [float(rows[name][m].rstrip(" %")) for m in metrics]
+        bars = ax.bar(x + (j - 0.5) * 0.38, values, width=0.36, color=color, label=label)
+        for b, v in zip(bars, values):
+            ax.text(b.get_x() + b.get_width() / 2, v + 1.2, f"{v:.1f}", ha="center", fontsize=8.5)
+    ax.set_xticks(x, labels)
+    ax.set_ylim(0, 95)
+    ax.set_ylabel("Test set (%)")
+    ax.legend(loc="upper right", ncol=2)
+    ax.set_title("Predicting the next eighth note on the 40 test chorales")
+    save(fig, "pianoroll_test")
+
+
+# music measures of the generated pieces against temperature; dashed line: mean of real Bach
+def plot_pianoroll_generation(run="pianoroll", seed=7):
+    rows = read_md_table(plots.RESULTS / f"pianoroll_generation_{run}.md")
+    bach = next(v for k, v in rows.items() if k.startswith("real Bach"))
+    settings = [("argmax", f"argmax_seed{seed}"), ("0.5", f"T0.5_seed{seed}"), ("1.0", f"T1.0_seed{seed}"), ("1.5", f"T1.5_seed{seed}")]
+    panels = [("notes_per_frame", "Notes sounding per step"), ("four_notes_%", "Steps with four notes (%)"),
+              ("notes_struck_per_frame", "New notes struck per step"), ("different_chords", "Different chords (in 200 steps)")]
+    fig, axes = plt.subplots(1, 4, figsize=(12, 3.2))
+    for ax, (key, title) in zip(axes, panels):
+        values = [float(rows[piece][key]) for _, piece in settings]
+        ax.plot(range(4), values, "-o", color=COLORS[0], lw=1.6, ms=5)
+        ax.axhline(float(bach[key]), color=COLORS[1], ls="--", lw=1.3, label="real Bach")
+        ax.set_xticks(range(4), [s for s, _ in settings])
+        ax.set_xlabel("Temperature")
+        ax.set_title(title, fontsize=9.5)
+    axes[0].legend(loc="lower right")
+    fig.tight_layout()
+    save(fig, "pianoroll_generation")
+
+
+# a whole real test chorale above the piece generated from a 32-step fragment of it (grey in both), same width and scale
+def plot_pianoroll_example(run="pianoroll", piece="T1.0_seed7"):
+    from musika import pianoroll
+    meta = json.loads((plots.OUTPUTS / run / "generated" / f"{piece}.json").read_text())
+    L = json.loads((plots.OUTPUTS / run / "config.json").read_text())["seq_len"]
+    real = pianoroll.load_rolls()[meta["chorale"]][0]
+    start, width = meta["start_frame"], len(real)
+    fragment = real[start:start + L]
+    generated = np.vstack([fragment, np.array(meta["roll"], dtype=np.uint8)])[:width]
+    used = np.flatnonzero(np.vstack([real, generated]).any(axis=0))
+    lo, hi = used.min() - 1, used.max() + 2
+    seed = meta["seed"]
+    temp = "argmax" if meta["temperature"] is None else f"T = {meta['temperature']}"
+    panels = ((real, start, COLORS[1], f"Real Bach: the whole test chorale {meta['chorale']} ({width} eighth notes)"),
+              (generated, 0, COLORS[0], f"Generated: the same fragment, then {width - L} steps from the piano-roll LSTM ({temp}, seed {seed})"))
+    fig, axes = plt.subplots(2, 1, figsize=(11, 5.4))
+    for ax, (roll, frag_at, color, title) in zip(axes, panels):
+        ys, xs = np.nonzero(roll[:, lo:hi].T)
+        grey = (xs >= frag_at) & (xs < frag_at + L)
+        ax.bar(xs + 0.5, 0.85, bottom=ys - 0.42, width=1.0, lw=0, color=np.where(grey, "#b0b0b0", color))
+        ax.set_xlim(0, width)
+        ax.set_ylim(-0.6, hi - lo - 0.4)
+        ax.set_xticks(range(0, width + 1, 8))
+        ax.grid(axis="x", color="#cccccc", lw=0.6)
+        ticks = [k for k in range(lo, hi) if (pianoroll.LOW + k) % 12 == 0]
+        ax.set_yticks([k - lo for k in ticks], [f"C{(pianoroll.LOW + k) // 12 - 1}" for k in ticks])
+        ax.set_title(title, fontsize=10)
+    axes[1].set_xlabel("Time (eighth notes; one grid line per 4/4 bar; grey: the 32-step fragment the model starts from)")
+    fig.tight_layout()
+    save(fig, "pianoroll_example")
+
+
 if __name__ == "__main__":
     split = json.loads((plots.OUTPUTS / "baseline" / "split.json").read_text())
     plot_pipeline()
@@ -350,4 +456,9 @@ if __name__ == "__main__":
         plot_audio_waveform(wav)
     else:
         print(f"Skipped audio_waveform: {wav} not found (render it with python -m musika.audio)")
+    if (plots.RESULTS / "pianoroll_test_pianoroll.md").exists():  # extension 3, after musika.pianoroll test/evaluate
+        plot_pianoroll_training()
+        plot_pianoroll_test()
+        plot_pianoroll_generation()
+        plot_pianoroll_example()
     print(f"Saved the report figures to {OUT}")
