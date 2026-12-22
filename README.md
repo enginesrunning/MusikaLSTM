@@ -4,6 +4,7 @@ An LSTM network that composes four-part harmony in the style of J. S. Bach's cho
 It learns from the 405 Bach chorales of the music21 corpus to predict the next chord from the previous 32,
 composes new pieces with an adjustable **temperature**, and exports them to **MIDI** (four voices, human-like timing)
 and **audio** (WAV, synthesised with FluidSynth).
+A second, **piano-roll** model handles **polyphony**: it decides every piano key separately on a grid of eighth notes.
 
 All three extensions done:
 – Introduce a "temperature" scaling parameter during generation to control creativity vs. pre-
@@ -13,9 +14,10 @@ dictability.
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/enginesrunning/MusikaLSTM/blob/master/MusikaLSTM.ipynb)
 
-- **Notebook:** [`MusikaLSTM.ipynb`](MusikaLSTM.ipynb), the step-by-step reproduction (runs in Colab in about 5 minutes)
+- **Notebook:** [`MusikaLSTM.ipynb`](MusikaLSTM.ipynb), the step-by-step reproduction (runs in Colab in about 10 minutes)
 - **Documents:** [`docs/technical_report.docx`](docs/technical_report.docx) and [`docs/exp_sw_res.docx`](docs/exp_sw_res.docx) (experimental software and results)
 - **Final model:** test accuracy 29.0 % top-1, 55.6 % top-5 (13.3 % / 36.5 % for the original tutorial design)
+- **Piano-roll model:** next-step F1 70.4 % on the test chorales (55.3 % for repeating the last step)
 
 ## 1. Run in Google Colab (easiest)
 
@@ -25,6 +27,7 @@ dictability.
 
 The notebook installs everything, runs a quick training test, loads the trained final model from `pretrained/`,
 scores it on the test chorales, generates pieces at four temperatures, plays them, and measures them against real Bach.
+It then does the same with the piano-roll model.
 
 ## 2. Run locally (Windows)
 
@@ -67,6 +70,10 @@ All commands run in the project folder with the virtual environment active. Ever
 | Measure generated music | `python -m musika.evaluate <run>` | `results\generation_<run>.md` |
 | Re-render saved pieces | `python -m musika.export outputs\<run>\generated\*.json [--style block] [--mechanical]` | MIDI in another style |
 | Audio of saved pieces | `python -m musika.audio outputs\<run>\generated\*.mid` | WAV next to each MIDI file |
+| Piano roll: train (about 30 min on a GPU) | `python -m musika.pianoroll train configs\pianoroll.json` (quick test: `configs\smoke-pianoroll.json`) | `checkpoints\pianoroll\best.keras`, `outputs\pianoroll\` |
+| Piano roll: test scores | `python -m musika.pianoroll test pianoroll` | `results\pianoroll_test_pianoroll.md` |
+| Piano roll: compose | `python -m musika.pianoroll generate pianoroll --temperature 1.0 --seed 7 --wav` (or `--argmax`) | `outputs\pianoroll\generated\T1.0_seed7.mid`, `.wav`, `.json` |
+| Piano roll: measure | `python -m musika.pianoroll evaluate pianoroll` | `results\pianoroll_generation_pianoroll.md` |
 | Report figures | `python -m musika.report_figures` | `results\report\` |
 
 All randomness follows the seeds in the configuration files and on the command line, so results repeat exactly
@@ -74,14 +81,15 @@ on the same machine; other GPUs or drivers can change the last digits.
 
 To use the trained final model without training, copy `pretrained\emb-small-transpose-seq32-e128\best.keras` to
 `checkpoints\emb-small-transpose-seq32-e128\` and the four other files to `outputs\emb-small-transpose-seq32-e128\`
-(the notebook does this for you).
+(the notebook does this for you). The piano-roll model works the same way: `pretrained\pianoroll\best.keras` to
+`checkpoints\pianoroll\`, the three other files to `outputs\pianoroll\`.
 
 ## 4. Project structure
 
 ```
-musika/        the engine: data, models, train, scores, plots, generate, evaluate, export, audio, report_figures
+musika/        the engine: data, models, train, scores, plots, generate, evaluate, export, audio, pianoroll, report_figures
 configs/       one JSON file per experiment
-pretrained/    the trained final model and its run files
+pretrained/    the trained final model and the piano-roll model, with their run files
 results/       tables and figures of the report
 docs/          technical report and experimental results document
 gui/, main.py  desktop interface (shell only)

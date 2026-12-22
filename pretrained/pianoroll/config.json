@@ -1,0 +1,17 @@
+{
+  "name": "pianoroll",
+  "seed": 42,
+  "val_ratio": 0.1,
+  "test_ratio": 0.1,
+  "seq_len": 32,
+  "transpose": true,
+  "model": {
+    "lstm_layers": 2,
+    "units": 256,
+    "dense_units": 256,
+    "dropout": 0.3
+  },
+  "epochs": 200,
+  "batch_size": 128,
+  "patience": 20
+}
