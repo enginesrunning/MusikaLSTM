@@ -102,4 +102,4 @@ tools/         environment check; FluidSynth goes in tools/fluidsynth/ (not in G
   code [Classical-Piano-Composer](https://github.com/Skuldur/Classical-Piano-Composer) (MIT licence); re-implemented for Keras 3.
 - Data: the Bach chorales of the [music21](https://www.music21.org) corpus.
 - Audio: [FluidSynth](https://www.fluidsynth.org) (LGPL) and the GeneralUser GS SoundFont by S. Christian Collins (not included).
-- An AI assistant (Claude, Anthropic) was used during the project to explain concepts. The author directed the work, wrote code, ran every experiment and checked the results.
+- An AI assistant was used during the project to draw plots in Python (graphs). The author directed the work, wrote code, ran every experiment and checked the results.
